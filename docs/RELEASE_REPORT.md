@@ -64,12 +64,17 @@
 | | |
 |---|---|
 | Ветка | `master` |
-| Коммит релиза | см. `git log` (тег `v0.1.1`) |
-| GitHub | см. раздел «Публикация» ниже |
+| Тег | `v0.1.1` |
+| GitHub | опубликовано, публичный репозиторий, без force push |
 
 ## Публикация
 
-Ожидает разрешения руководителя.
+Публикация выполнена после явного разрешения руководителя.
+
+- Репозиторий: https://github.com/Raven-Vitos/EduPath
+- Релиз: https://github.com/Raven-Vitos/EduPath/releases/tag/v0.1.1
+- Topics: edtech, adaptive-learning, personalized-learning, artificial-intelligence, education, nuxt, typescript, hackathon
+- Рабочий сервер приложения в интернете не публиковался.
 
 ## Известные ограничения
 
