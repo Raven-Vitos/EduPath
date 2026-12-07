@@ -19,7 +19,7 @@ npm run db:reset       # delete data/edupath.sqlite; re-seeded on next start (st
 
 The project path contains `&`, which breaks npm's `.bin/*.cmd` shims on Windows. That is why every npm script calls `node node_modules/<pkg>/...` directly — keep it that way; `npx nuxt` / `npx vitest` will fail here.
 
-Node ≥ 22.13 is required: the DB uses the built-in `node:sqlite` (no native compilation). It is marked external in `nuxt.config.ts`.
+Use the Node.js range in `package.json`, which follows the installed Nuxt version. The built-in `node:sqlite` module is marked external in `nuxt.config.ts`.
 
 ## Architecture
 
@@ -37,7 +37,7 @@ Node ≥ 22.13 is required: the DB uses the built-in `node:sqlite` (no native co
 - Correct answers/explanations never reach the client before submission: `/api/student/lessons/:id` uses `getLessonForStudent`. Grading happens only on the server. Attempts store a `question_snapshot` so later test edits don't change past results.
 - The level is assigned by the algorithm; AI output never sets it. `validateAssignment` enforces per-level structure (basic needs steps; advanced needs extra conditions; hint counts are capped). Teachers may override the level manually.
 - Demo content must always be labelled as demo (`source: 'demo'` + `notice`); never present it as AI output. Main scenarios must work with no API keys.
-- AI calls are server-only, at most 2 attempts (one retry on invalid response), SDK `maxRetries: 1`. Lecture text and interests are wrapped in `<lesson_data>`/`<student_data>` and treated as untrusted data. Never log or return keys; `tests/ai.test.ts` scans `app/` and `.output/public` for key names.
+- AI calls are server-only with one optional retry for an invalid response. SDK retries are disabled. The system message holds application instructions, and the user message holds a single serialized JSON object of untrusted lesson and student data. Never log or return keys.
 - Env var names are fixed by the brief: `API_KEY_OPENAI_AI_AND_ROBOT_EDU`, `API_KEY_CLAUDE_AI_AND_ROBOT_EDU`, `OPENAI_MODEL`, `ANTHROPIC_MODEL`, `AI_PROVIDER` (+ optional `AI_TIMEOUT_MS`, `DATABASE_PATH`).
 
 ## Design

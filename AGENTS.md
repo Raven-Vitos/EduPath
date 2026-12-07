@@ -4,7 +4,7 @@
 
 ## Кратко
 
-- Стек: Nuxt 4, Vue 3, TypeScript, Tailwind 4, SQLite (`node:sqlite`, Node ≥ 22.13), OpenAI SDK, Anthropic SDK, Vitest.
+- Стек: Nuxt 4, Vue 3, TypeScript, Tailwind 4, SQLite (`node:sqlite`), OpenAI SDK, Anthropic SDK, Vitest. Поддерживаемые версии Node.js указаны в `package.json`.
 - Запуск: `npm install && npm run dev`. Тесты: `npm test`. Сборка: `npm run build`.
 - В пути проекта есть `&`: вызывайте инструменты через `node node_modules/...`, а не через `npx`.
 - Бизнес-правила — в `shared/domain.ts`, серверная логика — в `server/lib/`, API — тонкие обработчики в `server/api/`.
