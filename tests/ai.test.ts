@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { classifyAiError, AiError } from '../server/lib/ai/errors'
 import { resolveAi } from '../server/lib/ai/config'
-import { buildAssignmentPrompt, validateAssignment } from '../server/lib/ai/generation'
+import { balanceCorrectPositions, buildAssignmentPrompt, validateAssignment, validateTestDraft } from '../server/lib/ai/generation'
 
 describe('Выбор провайдера', () => {
   it('без ключей — демо-режим', () => {
@@ -82,5 +82,20 @@ describe('Отсутствие ключей в клиентском коде', (
     for (const f of scan('.output/public')) {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/API_KEY_OPENAI|API_KEY_CLAUDE|sk-ant-/)
     }
+  })
+})
+
+describe('Черновик теста от ИИ', () => {
+  const mk = (i: number) => ({ text: 'Вопрос ' + i, options: ['верно' + i, 'б' + i, 'в' + i, 'г' + i], correctIndex: 0, explanation: 'e', topic: 't' })
+  it('правильные ответы распределяются по всем позициям и не теряются', () => {
+    const out = balanceCorrectPositions(Array.from({ length: 8 }, (_, i) => mk(i)))
+    out.forEach((q, i) => expect(q.options[q.correctIndex]).toBe('верно' + i))
+    expect(new Set(out.slice(0, 4).map((q) => q.correctIndex)).size).toBe(4)
+    expect(new Set(out.slice(4, 8).map((q) => q.correctIndex)).size).toBe(4)
+  })
+  it('отбрасывает некорректные вопросы и проверяет минимум', () => {
+    const bad = { ...mk(9), options: ['a', 'a', 'b', 'c'] }
+    expect(validateTestDraft({ questions: [mk(1), mk(2), mk(3), bad] }, 10)).toHaveLength(3)
+    expect(() => validateTestDraft({ questions: [mk(1), bad] }, 5)).toThrow(AiError)
   })
 })

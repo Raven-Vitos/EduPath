@@ -106,7 +106,30 @@ export function validateTestDraft(raw: unknown, expected: number): QuestionDraft
     }))
     .filter((q: QuestionDraft) => questionProblems(q).length === 0) as QuestionDraft[]
   if (valid.length < Math.min(3, expected)) throw new AiError('invalid_response', 'validator', 'слишком мало корректных вопросов')
-  return valid.slice(0, expected)
+  return balanceCorrectPositions(valid.slice(0, expected))
+}
+
+/**
+ * Модели часто ставят правильный ответ на одну позицию. Сервер сам распределяет
+ * правильные ответы по позициям А–Г равномерно (в каждой четвёрке вопросов — все четыре позиции),
+ * сохраняя порядок остальных вариантов.
+ */
+export function balanceCorrectPositions(qs: QuestionDraft[], random: () => number = Math.random): QuestionDraft[] {
+  let pool: number[] = []
+  return qs.map((q) => {
+    if (!pool.length) {
+      pool = [0, 1, 2, 3]
+      for (let i = pool.length - 1; i > 0; i--) {
+        const k = Math.floor(random() * (i + 1))
+        ;[pool[i], pool[k]] = [pool[k]!, pool[i]!]
+      }
+    }
+    const target = pool.pop()!
+    const correct = q.options[q.correctIndex]!
+    const others = q.options.filter((_, i) => i !== q.correctIndex)
+    others.splice(target, 0, correct)
+    return { ...q, options: others as QuestionDraft['options'], correctIndex: target }
+  })
 }
 
 // ---------------- Промпты ----------------
@@ -119,6 +142,7 @@ const LEVEL_RULES: Record<Level, string> = {
 
 const ASSIGNMENT_SYSTEM = `Ты — методист, который составляет персональные практические задания по итогам теста.
 Пиши на русском языке, обращайся к обучающемуся на «ты», доброжелательно, без оценочных и унизительных формулировок.
+Пол обучающегося неизвестен: используй только нейтральные формулировки. Не используй глаголы прошедшего времени и прилагательные с родовыми окончаниями по отношению к обучающемуся (не «ты набрал», «ты выбрал», «ты готов»), пиши «у тебя 6 из 10», «тебе интересна музыка», «тест показал».
 
 Правила:
 1. Задание обязано проверять образовательные цели занятия. Интересы меняют только контекст (сюжет, примеры), но не образовательную цель.
