@@ -188,4 +188,6 @@ HOST=127.0.0.1 npm start   # http://127.0.0.1:3000
 | [docs/PEDAGOGICAL_AUDIT.md](docs/PEDAGOGICAL_AUDIT.md), [docs/UI_UX_AUDIT.md](docs/UI_UX_AUDIT.md) | педагогический и UI/UX-аудит |
 | [docs/STABILIZATION_REPORT.md](docs/STABILIZATION_REPORT.md) | статусы замечаний приёмки |
 
-Лицензия пока не выбрана.
+## Лицензия
+
+[MIT](LICENSE).
