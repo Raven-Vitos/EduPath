@@ -15,6 +15,8 @@ const busy = ref(false)
 const err = ref<string | null>(null)
 const letters = ['А', 'Б', 'В', 'Г']
 
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 onMounted(() => {
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey.value) || 'null')
@@ -41,6 +43,7 @@ function choose(i: number) {
   if (q.value) answers.value = { ...answers.value, [q.value.id]: i }
 }
 function onKey(e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
   const t = e.target as HTMLElement
   if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) && (t as HTMLInputElement).type !== 'radio') return
   const n = ['1', '2', '3', '4'].indexOf(e.key)
@@ -71,7 +74,7 @@ async function finish() {
 </script>
 
 <template>
-  <div class="container-read pt-10" @keydown="onKey">
+  <div class="container-read pt-10">
     <ErrorNote :message="error ? apiError(error) : null" />
     <template v-if="lesson && q">
       <p class="eyebrow">Шаг 3 из 3 — тест · {{ lesson.title }}</p>

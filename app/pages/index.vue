@@ -11,11 +11,11 @@ const steps = [
 
 <template>
   <div>
-    <section class="container-page grid items-center gap-10 pb-14 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
+    <section class="container-page grid items-center gap-10 pb-14 pt-10 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:pt-16">
       <div>
         <p class="eyebrow rise">Адаптивная практика для учебной группы</p>
-        <h1 class="rise rise-1 mt-4 text-[2.6rem] md:text-[3.6rem]">
-          Одна лекция.<br>Разные интересы.<br><span class="relative whitespace-nowrap text-forest">Индивидуальная практика<svg class="absolute -bottom-2 left-0 h-3 w-full" viewBox="0 0 300 12" preserveAspectRatio="none" aria-hidden="true"><path class="draw-path" d="M2 9 C 80 2, 200 2, 298 7" stroke="#DBB67D" stroke-width="4" fill="none" stroke-linecap="round" /></svg></span>.
+        <h1 class="rise rise-1 mt-4 text-[2.4rem] md:text-[2.7rem] lg:text-[3.5rem]">
+          Одна лекция.<br>Разные интересы.<br><span class="text-forest underline decoration-ochre decoration-[5px] underline-offset-[10px]">Индивидуальная практика</span>.
         </h1>
         <p class="rise rise-2 mt-7 max-w-xl text-[1.15rem] text-ink-soft">
           EduPath превращает результат теста по лекции в персональное практическое задание: сложность — по уровню усвоения, акцент — на допущенных ошибках, сюжет — из мира интересов обучающегося.

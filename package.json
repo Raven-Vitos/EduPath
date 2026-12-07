@@ -10,8 +10,8 @@
   "scripts": {
     "dev": "node node_modules/nuxt/bin/nuxt.mjs dev",
     "build": "node node_modules/nuxt/bin/nuxt.mjs build",
-    "preview": "node .output/server/index.mjs",
-    "start": "node .output/server/index.mjs",
+    "preview": "node --env-file-if-exists=.env .output/server/index.mjs",
+    "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "postinstall": "node node_modules/nuxt/bin/nuxt.mjs prepare",
     "test": "node node_modules/vitest/vitest.mjs run",
     "test:watch": "node node_modules/vitest/vitest.mjs",
