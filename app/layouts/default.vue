@@ -46,7 +46,7 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(to +
     </main>
     <footer class="mt-20 border-t border-line/70 py-8 text-[0.95rem] text-ink-soft">
       <div class="container-page flex flex-wrap items-center justify-between gap-3">
-        <p>EduPath 0.1.1 — демонстрационный MVP хакатона. Кабинеты не защищены паролем, данные хранятся локально.</p>
+        <p>EduPath 0.1.2 — демонстрационный MVP хакатона. Кабинеты не защищены паролем, данные хранятся локально.</p>
         <p class="font-display italic">Одна лекция. Разные интересы. Индивидуальная практика.</p>
       </div>
     </footer>
