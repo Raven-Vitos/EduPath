@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDb as rawOpen, type Db } from '../server/lib/db'
 import * as repo from '../server/lib/repo'
-import { createAssignmentForAttempt } from '../server/lib/assignments'
-import { getShowcase } from '../server/lib/assignments'
+import { createAssignmentForAttempt, getOrCreateStudentAssignment, getShowcase } from '../server/lib/assignments'
 import type { AiProvider } from '../server/lib/ai/provider'
 
 const dir = mkdtempSync(join(tmpdir(), 'edupath-'))
@@ -44,6 +43,27 @@ describe('Демо-данные', () => {
     const l = repo.listLessons(db, { publishedOnly: true })[0]!
     const s = JSON.stringify(repo.getLessonForStudent(db, l.id))
     expect(s).not.toMatch(/correctIndex|explanation|correct_index/)
+  })
+  it('обновляет старый демо-шаблон и его копии, сохраняя правки преподавателя', () => {
+    const oldFile = join(dir, 'legacy.sqlite')
+    const db = openDb(oldFile)
+    const lesson = repo.getSeedLessonId(db, 'informatics')!
+    const student = repo.getSeedStudents(db)[0]!
+    const template = repo.getDemoTemplate(db, lesson, 'basic')!
+    const oldContent = { ...template.content, task: 'Прежнее условие' }
+    const match = repo.getAssignmentByAttempt(db, repo.latestAttemptOf(db, lesson, student.id)!)!
+    db.prepare('UPDATE demo_templates SET content = ? WHERE lesson_id = ? AND level = ?')
+      .run(JSON.stringify(oldContent), lesson, 'basic')
+    db.prepare('UPDATE assignments SET content = ? WHERE id = ?').run(JSON.stringify(oldContent), match.id)
+    const editedAttemptId = repo.submitAttempt(db, { studentId: student.id, lessonId: lesson, answers: {} })
+    const editedId = repo.saveAssignment(db, { attemptId: editedAttemptId, level: 'basic', source: 'demo', notice: '', content: oldContent })
+    repo.teacherUpdateAssignment(db, editedId, oldContent, 'basic')
+    db.close()
+    const reopened = openDb(oldFile)
+    expect(repo.getDemoTemplate(reopened, lesson, 'basic')?.content).toEqual(template.content)
+    expect(repo.getAssignment(reopened, match.id).content).toEqual(template.content)
+    expect(repo.getAssignment(reopened, editedId).content.task).toBe('Прежнее условие')
+    expect(reopened.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   })
 })
 
@@ -105,8 +125,8 @@ describe('Сценарий преподавателя и обучающегос�
     const good: AiProvider = {
       id: 'anthropic', model: 'test-model',
       generateJson: async () => ({
-        title: 'Т', personalization: 'П', context: 'К', task: 'З', steps: ['1', '2', '3', '4'],
-        requirements: ['Р'], criteria: ['К'], hints: ['a', 'b', 'c', 'd', 'e', 'f'], extraConditions: ['x'], estimatedMinutes: 500,
+        title: 'Т', personalization: 'П', context: 'К', task: 'З', steps: [],
+        requirements: ['Р'], criteria: ['К'], hints: ['a', 'b'], extraConditions: [], estimatedMinutes: 30,
       }),
     }
     const a = await createAssignmentForAttempt(db, attemptId, 'intermediate', good)
@@ -114,7 +134,7 @@ describe('Сценарий преподавателя и обучающегос�
     expect(a.content.steps).toEqual([])
     expect(a.content.hints).toHaveLength(2)
     expect(a.content.extraConditions).toEqual([])
-    expect(a.content.estimatedMinutes).toBe(120)
+    expect(a.content.estimatedMinutes).toBe(30)
 
     let calls = 0
     const broken: AiProvider = { id: 'openai', model: 'm', generateJson: async () => { calls++; return { nonsense: true } } }
@@ -131,5 +151,90 @@ describe('Сценарий преподавателя и обучающегос�
     expect(repo.getLesson(reopened, lessonId).status).toBe('published')
     expect(repo.getAssignmentByAttempt(reopened, attemptId)).not.toBeNull()
     expect(repo.listLessons(reopened)).toHaveLength(4)
+  })
+})
+
+describe('Регрессии 0.1.1', () => {
+  function fixture() {
+    const db = openDb(':memory:')
+    const lessonId = repo.getSeedLessonId(db, 'informatics')!
+    const studentId = repo.getSeedStudents(db)[0]!.id
+    return { db, lessonId, studentId }
+  }
+
+  it('исходный уровень теста и текущий уровень задания доступны отдельно', () => {
+    const { db, lessonId, studentId } = fixture()
+    const attemptId = repo.latestAttemptOf(db, lessonId, studentId)!
+    const assignment = repo.getAssignmentByAttempt(db, attemptId)!
+    db.prepare('UPDATE assignments SET notice = ? WHERE id = ?')
+      .run('Сгенерировано моделью. Уровень сложности назначен алгоритмом приложения.', assignment.id)
+    repo.teacherUpdateAssignment(db, assignment.id, assignment.content, 'advanced')
+    expect(repo.getAttempt(db, attemptId).level).toBe('basic')
+    expect(repo.listStudentAttempts(db, studentId).find((a) => a.attemptId === attemptId))
+      .toMatchObject({ level: 'basic', assignmentLevel: 'advanced' })
+    expect(repo.listLessonResults(db, lessonId).find((a) => a.attemptId === attemptId))
+      .toMatchObject({ level: 'basic', assignment: { level: 'advanced' } })
+    expect(repo.getAssignment(db, assignment.id).notice).toBe('Сгенерировано моделью.')
+    expect(repo.getAssignment(db, assignment.id).content.personalization).toMatch(/Преподаватель скорректировал/)
+  })
+
+  it.each([{ lecture: ' '.repeat(200) }, { goals: [' '] }])('снимает публикацию при потере обязательных данных', (patch) => {
+    const { db, lessonId, studentId } = fixture()
+    const previous = repo.latestAttemptOf(db, lessonId, studentId)!
+    const notice = repo.updateLesson(db, lessonId, patch)
+    expect(notice).toMatch(/снято с публикации/)
+    expect(db.prepare('SELECT status FROM lessons WHERE id = ?').get(lessonId)).toEqual({ status: 'draft' })
+    expect(repo.listLessons(db, { publishedOnly: true }).some((l) => l.id === lessonId)).toBe(false)
+    expect(() => repo.getLessonForStudent(db, lessonId)).toThrow(/не опубликовано/)
+    expect(() => repo.submitAttempt(db, { lessonId, studentId, answers: {} })).toThrow(/не опубликовано/)
+    expect(repo.getAssignmentByAttempt(db, previous)).not.toBeNull()
+    expect(repo.getAttempt(db, previous).review).toHaveLength(10)
+  })
+
+  it('закрывает доступ к некорректной публикации, сохранённой в старой базе', () => {
+    const { db, lessonId } = fixture()
+    db.prepare("UPDATE lessons SET goals = '[]' WHERE id = ?").run(lessonId)
+    expect(repo.getLesson(db, lessonId).status).toBe('draft')
+    expect(repo.listLessons(db, { publishedOnly: true }).some((l) => l.id === lessonId)).toBe(false)
+    expect(() => repo.getLessonForStudent(db, lessonId)).toThrow(/не опубликовано/)
+    repo.updateLesson(db, lessonId, { goals: ['Цель'] })
+    expect(repo.getLesson(db, lessonId).status).toBe('draft')
+  })
+
+  it('сохраняет одну попытку при повторной доставке и отклоняет старые вопросы', () => {
+    const { db, lessonId, studentId } = fixture()
+    const questionIds = repo.getLesson(db, lessonId).questions.map((q) => q.id)
+    const input = { lessonId, studentId, answers: {}, questionIds, submissionId: 'a1b2c3d4-1234-5678-1234-123456789ABC' }
+    const id = repo.submitAttempt(db, input)
+    expect(repo.submitAttempt(db, input)).toBe(id)
+    expect(() => repo.submitAttempt(db, { ...input, submissionId: undefined, questionIds: [123] })).toThrow(/изменились/)
+    expect(repo.submitAttempt(db, { ...input, submissionId: undefined })).not.toBe(id)
+  })
+
+  it('отклоняет дробную позицию правильного ответа, лишние варианты и массив ответов', () => {
+    const { db, lessonId, studentId } = fixture()
+    expect(() => repo.validateQuestions([{ ...question(0), correctIndex: 0.5 }])).toThrow(/правильный вариант/)
+    expect(() => repo.validateQuestions([{ ...question(0), options: ['a', 'b', 'c', 'd', 'e'] }])).toThrow(/четыре/)
+    expect(() => repo.submitAttempt(db, { lessonId, studentId, answers: [] })).toThrow(/Нет ответов/)
+  })
+
+  it('параллельные запросы задания разделяют одну генерацию', async () => {
+    const { db, lessonId, studentId } = fixture()
+    const id = repo.submitAttempt(db, { lessonId, studentId, answers: {} })
+    let calls = 0
+    const provider: AiProvider = {
+      id: 'openai', model: 'm',
+      async generateJson() {
+        calls++
+        return {
+          title: 'Т', personalization: 'П', context: 'К', task: 'З', steps: ['1', '2', '3', '4'],
+          requirements: ['Р'], criteria: ['К'], hints: ['a', 'b', 'c'], extraConditions: [], estimatedMinutes: 20,
+        }
+      },
+    }
+    const [a, b] = await Promise.all([getOrCreateStudentAssignment(db, id, provider), getOrCreateStudentAssignment(db, id, provider)])
+    expect(a.id).toBe(b.id)
+    expect((await getOrCreateStudentAssignment(db, id, provider)).id).toBe(a.id)
+    expect(calls).toBe(1)
   })
 })

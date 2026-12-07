@@ -13,14 +13,41 @@ import type { Level } from '../../shared/domain'
 export async function createAssignmentForAttempt(db: Db, attemptId: number, level: Level, provider?: AiProvider | null) {
   const attempt = getAttempt(db, attemptId)
   const lesson = getLesson(db, attempt.lessonId)
+  const original = getAssignmentByAttempt(db, attemptId)
   const p = provider === undefined ? resolveAi().provider : provider
   const result = await produceAssignment({
     provider: p,
     input: buildAssignmentInput(lesson, attempt, level),
     template: getDemoTemplate(db, lesson.id, level),
   })
+  const current = getAssignmentByAttempt(db, attemptId)
+  if (!original && current) return current
+  if (JSON.stringify(current) !== JSON.stringify(original)) {
+    throw new DomainError(409, 'Задание изменилось во время генерации. Обновите страницу и повторите действие.')
+  }
   const id = saveAssignment(db, { attemptId, level, ...result })
   return getAssignment(db, id)
+}
+
+const pendingStudentAssignments = new WeakMap<Db, Map<number, ReturnType<typeof createAssignmentForAttempt>>>()
+
+export async function getOrCreateStudentAssignment(db: Db, attemptId: number, provider?: AiProvider | null) {
+  const existing = getAssignmentByAttempt(db, attemptId)
+  if (existing) return existing
+  let pending = pendingStudentAssignments.get(db)
+  if (!pending) {
+    pending = new Map()
+    pendingStudentAssignments.set(db, pending)
+  }
+  const request = pending.get(attemptId)
+  if (request) return request
+  const generation = createAssignmentForAttempt(db, attemptId, getAttempt(db, attemptId).level, provider)
+  pending.set(attemptId, generation)
+  try {
+    return await generation
+  } finally {
+    pending.delete(attemptId)
+  }
 }
 
 function firstAttempt(db: Db, lessonId: number, studentId: number): number | null {

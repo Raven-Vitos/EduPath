@@ -12,7 +12,7 @@ export function useDb(): Db {
 
 export function idParam(event: H3Event, name = 'id'): number {
   const n = Number(getRouterParam(event, name))
-  if (!Number.isInteger(n) || n <= 0) throw createError({ statusCode: 400, message: 'Bad id', data: { message: 'Некорректный идентификатор' } })
+  if (!Number.isSafeInteger(n) || n <= 0) throw createError({ statusCode: 400, message: 'Bad id', data: { message: 'Некорректный идентификатор' } })
   return n
 }
 
@@ -25,7 +25,7 @@ export function api<T>(fn: (event: H3Event) => T | Promise<T>) {
       if (e instanceof DomainError) throw createError({ statusCode: e.statusCode, message: e.message, data: { message: e.message } })
       if (e instanceof AiError) throw createError({ statusCode: e.code === 'no_key' ? 409 : 502, statusMessage: 'AI error', data: { message: e.message, code: e.code } })
       if (e?.statusCode) throw e
-      console.error('[EduPath]', e?.message)
+      console.error('[EduPath] Internal request error')
       throw createError({ statusCode: 500, message: 'Internal error', data: { message: 'Что-то пошло не так. Попробуйте обновить страницу.' } })
     }
   })

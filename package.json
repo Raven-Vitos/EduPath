@@ -1,11 +1,11 @@
 {
   "name": "edupath",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "EduPath — одна лекция, разные интересы, индивидуальная практика (hackathon MVP)",
   "engines": {
-    "node": ">=22.13"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "node node_modules/nuxt/bin/nuxt.mjs dev",

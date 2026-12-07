@@ -1,12 +1,14 @@
-import { getLesson, updateLesson } from '../../../../lib/repo'
+import { DomainError, getLesson, updateLesson } from '../../../../lib/repo'
 export default api(async (event) => {
   const id = idParam(event)
   const b = (await readBody(event)) ?? {}
-  updateLesson(useDb(), id, {
-    title: typeof b.title === 'string' ? b.title : undefined,
-    subject: typeof b.subject === 'string' ? b.subject : undefined,
-    lecture: typeof b.lecture === 'string' ? b.lecture : undefined,
-    goals: Array.isArray(b.goals) ? b.goals.map(String) : undefined,
+  if (typeof b !== 'object' || Array.isArray(b) ||
+      ['title', 'subject', 'lecture'].some((key) => key in b && typeof b[key] !== 'string') ||
+      ('goals' in b && (!Array.isArray(b.goals) || b.goals.some((goal: unknown) => typeof goal !== 'string')))) {
+    throw new DomainError(400, 'Проверьте название, дисциплину, лекцию и список целей')
+  }
+  const publicationNotice = updateLesson(useDb(), id, {
+    title: b.title, subject: b.subject, lecture: b.lecture, goals: b.goals,
   })
-  return getLesson(useDb(), id)
+  return { ...getLesson(useDb(), id), publicationNotice }
 })

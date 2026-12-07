@@ -54,15 +54,29 @@ export function listLessons(db: Db, opts: { publishedOnly?: boolean } = {}): Les
        ORDER BY l.updated_at DESC, l.id DESC`,
     )
     .all() as any[]
-  return rows.map(toSummary)
+  return rows.map(toSummary).filter((lesson) => !opts.publishedOnly || lesson.status === 'published')
+}
+
+function publicationChecklist(l: Pick<Lesson, 'title' | 'subject' | 'lecture' | 'goals' | 'questionCount' | 'testApproved'>) {
+  return [
+    { ok: !!l.title.trim() && !!l.subject.trim(), label: 'Указаны название и дисциплина' },
+    { ok: l.lecture.trim().length >= 200, label: 'Текст лекции не короче 200 символов' },
+    { ok: l.goals.some((goal) => typeof goal === 'string' && !!goal.trim()), label: 'Сформулирована хотя бы одна образовательная цель' },
+    { ok: l.questionCount >= MIN_QUESTIONS, label: `В тесте не меньше ${MIN_QUESTIONS} вопросов` },
+    { ok: l.testApproved, label: 'Тест утверждён преподавателем' },
+  ]
 }
 
 function toSummary(r: any): LessonSummary {
-  return {
+  const summary: LessonSummary = {
     id: r.id, title: r.title, subject: r.subject, status: r.status,
     testApproved: !!r.test_approved, questionCount: r.qc ?? 0, attemptCount: r.ac ?? 0,
     updatedAt: r.updated_at, isDemo: !!r.seed_key,
   }
+  if (summary.status === 'published' && publicationChecklist({ ...summary, lecture: r.lecture, goals: json(r.goals, []) }).some((item) => !item.ok)) {
+    summary.status = 'draft'
+  }
+  return summary
 }
 
 function rowToQuestion(r: any): Question {
@@ -115,8 +129,13 @@ export function updateLesson(
   const goals = patch.goals !== undefined
     ? patch.goals.map((g) => String(g).trim()).filter(Boolean).slice(0, 12).map((g) => g.slice(0, 300))
     : l.goals
-  db.prepare(`UPDATE lessons SET title = ?, subject = ?, lecture = ?, goals = ?, updated_at = datetime('now') WHERE id = ?`)
-    .run(title, subject, lecture, JSON.stringify(goals), id)
+  const missing = publicationChecklist({ ...l, title, subject, lecture, goals }).filter((item) => !item.ok)
+  const status = missing.length ? 'draft' : l.status
+  db.prepare(`UPDATE lessons SET title = ?, subject = ?, lecture = ?, goals = ?, status = ?, updated_at = datetime('now') WHERE id = ?`)
+    .run(title, subject, lecture, JSON.stringify(goals), status, id)
+  return l.status === 'published' && status === 'draft'
+    ? `Занятие снято с публикации. Проверьте условия: ${missing.map((item) => item.label.toLowerCase()).join(', ')}. Результаты обучающихся сохранены.`
+    : null
 }
 
 export function validateQuestions(input: unknown): QuestionDraft[] {
@@ -125,8 +144,8 @@ export function validateQuestions(input: unknown): QuestionDraft[] {
   return input.map((raw: any, i) => {
     const qd: QuestionDraft = {
       text: String(raw?.text ?? '').trim().slice(0, 1000),
-      options: (Array.isArray(raw?.options) ? raw.options : []).slice(0, 4).map((o: unknown) => String(o ?? '').trim().slice(0, 300)) as QuestionDraft['options'],
-      correctIndex: Number(raw?.correctIndex),
+      options: (Array.isArray(raw?.options) ? raw.options : []).map((o: unknown) => typeof o === 'string' ? o.trim().slice(0, 300) : '') as QuestionDraft['options'],
+      correctIndex: raw?.correctIndex,
       explanation: String(raw?.explanation ?? '').trim().slice(0, 1000),
       topic: String(raw?.topic ?? '').trim().slice(0, 120),
     }
@@ -163,13 +182,7 @@ export function approveTest(db: Db, lessonId: number) {
 }
 
 export function publishChecklist(l: Lesson) {
-  return [
-    { ok: !!l.title && !!l.subject, label: 'Указаны название и дисциплина' },
-    { ok: l.lecture.trim().length >= 200, label: 'Текст лекции не короче 200 символов' },
-    { ok: l.goals.length > 0, label: 'Сформулирована хотя бы одна образовательная цель' },
-    { ok: l.questions.length >= MIN_QUESTIONS, label: `В тесте не меньше ${MIN_QUESTIONS} вопросов` },
-    { ok: l.testApproved, label: 'Тест утверждён преподавателем' },
-  ]
+  return publicationChecklist(l)
 }
 
 export function setPublished(db: Db, lessonId: number, published: boolean) {
@@ -206,7 +219,7 @@ export function getStudent(db: Db, id: number): Student {
 }
 
 export function createStudent(db: Db, nicknameRaw: unknown): number {
-  const nickname = String(nicknameRaw ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim()
+  const nickname = typeof nicknameRaw === 'string' ? nicknameRaw.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim() : ''
   if (nickname.length < 2 || nickname.length > 30) throw new DomainError(400, 'Псевдоним должен содержать от 2 до 30 символов')
   const exists = db.prepare('SELECT id FROM students WHERE nickname = ?').get(nickname) as any
   if (exists) throw new DomainError(409, 'Такой псевдоним уже занят — выберите профиль из списка или придумайте другой')
@@ -252,12 +265,28 @@ export interface Attempt {
 
 export function submitAttempt(
   db: Db,
-  input: { lessonId: number; studentId: number; answers: unknown; interests?: unknown },
+  input: { lessonId: number; studentId: number; answers: unknown; interests?: unknown; submissionId?: unknown; questionIds?: unknown },
 ): number {
+  const { studentId, lessonId, submissionId, questionIds } = input
+  if ([studentId, lessonId].some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new DomainError(400, 'Некорректный идентификатор профиля или занятия')
+  }
+  if (submissionId !== undefined) {
+    if (typeof submissionId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(submissionId)) {
+      throw new DomainError(400, 'Некорректный идентификатор отправки')
+    }
+    const saved = db.prepare('SELECT id FROM attempts WHERE student_id = ? AND lesson_id = ? AND submission_id = ?')
+      .get(studentId, lessonId, submissionId) as { id: number } | undefined
+    if (saved) return Number(saved.id)
+  }
   const lesson = getLesson(db, input.lessonId)
   if (lesson.status !== 'published') throw new DomainError(400, 'Занятие не опубликовано')
   getStudent(db, input.studentId)
-  if (!input.answers || typeof input.answers !== 'object') throw new DomainError(400, 'Нет ответов')
+  if (questionIds !== undefined && (!Array.isArray(questionIds) || questionIds.length !== lesson.questions.length ||
+      lesson.questions.some((q, i) => q.id !== questionIds[i]))) {
+    throw new DomainError(409, 'Вопросы теста изменились. Обновите страницу и пройдите тест заново.')
+  }
+  if (!input.answers || typeof input.answers !== 'object' || Array.isArray(input.answers)) throw new DomainError(400, 'Нет ответов')
   const answers: Record<number, number> = {}
   for (const qq of lesson.questions) {
     const v = (input.answers as Record<string, unknown>)[qq.id]
@@ -265,15 +294,16 @@ export function submitAttempt(
   }
   const g = gradeAnswers(lesson.questions, answers)
   const interests = normalizeInterests(input.interests as any)
-  return Number(
-    db.prepare(
-      `INSERT INTO attempts (lesson_id, student_id, answers, question_snapshot, correct, total, percent, level, weak_topics, interests)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+  const saved = db.prepare(
+      `INSERT INTO attempts (lesson_id, student_id, answers, question_snapshot, correct, total, percent, level, weak_topics, interests, submission_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(student_id, lesson_id, submission_id) DO UPDATE SET submission_id = excluded.submission_id
+       RETURNING id`,
+    ).get(
       lesson.id, input.studentId, JSON.stringify(answers), JSON.stringify(lesson.questions),
-      g.correct, g.total, g.percent, g.level, JSON.stringify(g.weakTopics), JSON.stringify(interests),
-    ).lastInsertRowid,
-  )
+      g.correct, g.total, g.percent, g.level, JSON.stringify(g.weakTopics), JSON.stringify(interests), submissionId ?? null,
+    ) as { id: number }
+  return saved.id
 }
 
 export function getAttempt(db: Db, id: number): Attempt {
@@ -317,7 +347,8 @@ export interface Assignment {
 }
 
 const toAssignment = (r: any): Assignment => ({
-  id: r.id, attemptId: r.attempt_id, level: r.level, source: r.source, model: r.model, notice: r.notice,
+  id: r.id, attemptId: r.attempt_id, level: r.level, source: r.source, model: r.model,
+  notice: String(r.notice).replace(' Уровень сложности назначен алгоритмом приложения.', ''),
   content: json(r.content, {} as AssignmentContent), editedByTeacher: !!r.edited_by_teacher,
   createdAt: r.created_at, updatedAt: r.updated_at,
 })
@@ -349,6 +380,9 @@ export function saveAssignment(
 export function teacherUpdateAssignment(db: Db, id: number, content: AssignmentContent, level: unknown) {
   const cur = getAssignment(db, id)
   if (level !== undefined && !isLevel(level)) throw new DomainError(400, 'Неизвестный уровень сложности')
+  if (level !== undefined && level !== cur.level && content.personalization === cur.content.personalization) {
+    content = { ...content, personalization: 'Преподаватель скорректировал уровень практического задания после теста.' }
+  }
   db.prepare(
     `UPDATE assignments SET content = ?, level = ?, edited_by_teacher = 1, updated_at = datetime('now') WHERE id = ?`,
   ).run(JSON.stringify(content), (level as Level) ?? cur.level, id)
@@ -358,7 +392,7 @@ export function listStudentAttempts(db: Db, studentId: number) {
   return (
     db.prepare(
       `SELECT a.id, a.lesson_id, a.percent, a.level, a.created_at, l.title, l.subject,
-              asg.id AS assignment_id, asg.content AS assignment_content
+              asg.id AS assignment_id, asg.level AS assignment_level, asg.content AS assignment_content
        FROM attempts a JOIN lessons l ON l.id = a.lesson_id LEFT JOIN assignments asg ON asg.attempt_id = a.id
        WHERE a.student_id = ? ORDER BY a.id DESC`,
     ).all(studentId) as any[]
@@ -366,6 +400,7 @@ export function listStudentAttempts(db: Db, studentId: number) {
     attemptId: r.id, lessonId: r.lesson_id, lessonTitle: r.title, subject: r.subject,
     percent: r.percent, level: r.level as Level, createdAt: r.created_at,
     assignmentId: r.assignment_id as number | null,
+    assignmentLevel: r.assignment_level as Level | null,
     assignmentTitle: r.assignment_content ? json<AssignmentContent>(r.assignment_content, {} as any).title : null,
   }))
 }

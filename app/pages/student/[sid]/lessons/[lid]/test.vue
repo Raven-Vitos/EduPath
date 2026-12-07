@@ -10,6 +10,7 @@ useHead({ title: () => `Тест: ${lesson.value?.title ?? ''} — EduPath` })
 const storageKey = computed(() => `edupath-test-${sid.value}-${lid.value}`)
 const index = ref(0)
 const answers = ref<Record<number, number>>({})
+const submissionId = ref('')
 const dir = ref(1)
 const busy = ref(false)
 const err = ref<string | null>(null)
@@ -20,11 +21,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 onMounted(() => {
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey.value) || 'null')
-    if (saved) { answers.value = saved.answers ?? {}; index.value = Math.min(saved.index ?? 0, (lesson.value?.questions.length ?? 1) - 1) }
+    if (saved && JSON.stringify(saved.questionIds) === JSON.stringify(qs.value.map((question) => question.id))) {
+      answers.value = saved.answers ?? {}
+      submissionId.value = saved.submissionId ?? ''
+      index.value = Math.min(saved.index ?? 0, (lesson.value?.questions.length ?? 1) - 1)
+    }
   } catch {}
 })
-watch([answers, index], () => {
-  if (import.meta.client) sessionStorage.setItem(storageKey.value, JSON.stringify({ answers: answers.value, index: index.value }))
+watch([answers, index, submissionId], () => {
+  if (import.meta.client) sessionStorage.setItem(storageKey.value, JSON.stringify({
+    answers: answers.value, index: index.value, submissionId: submissionId.value,
+    questionIds: qs.value.map((question) => question.id),
+  }))
 }, { deep: true })
 
 const qs = computed(() => lesson.value?.questions ?? [])
@@ -33,6 +41,7 @@ const answeredCount = computed(() => qs.value.filter((x) => typeof answers.value
 const isLast = computed(() => index.value === qs.value.length - 1)
 const unanswered = computed(() => qs.value.map((x, i) => (typeof answers.value[x.id] === 'number' ? -1 : i + 1)).filter((i) => i > 0))
 const confirmFinish = ref(false)
+const showUnanswered = computed(() => confirmFinish.value && unanswered.value.length > 0)
 
 function go(d: 1 | -1) {
   dir.value = d
@@ -51,6 +60,7 @@ function onKey(e: KeyboardEvent) {
 }
 
 async function finish() {
+  if (busy.value) return
   if (unanswered.value.length && !confirmFinish.value) {
     confirmFinish.value = true
     return
@@ -58,10 +68,14 @@ async function finish() {
   busy.value = true
   err.value = null
   try {
+    submissionId.value ||= crypto.randomUUID()
     const student = await $fetch<{ student: { interests: unknown } }>(`/api/students/${sid.value}`)
     const attempt = await $fetch<{ id: number }>('/api/student/attempts', {
       method: 'POST',
-      body: { lessonId: lid.value, studentId: sid.value, answers: answers.value, interests: student.student.interests },
+      body: {
+        lessonId: lid.value, studentId: sid.value, answers: answers.value, interests: student.student.interests,
+        submissionId: submissionId.value, questionIds: qs.value.map((question) => question.id),
+      },
     })
     sessionStorage.removeItem(storageKey.value)
     await navigateTo(`/student/${sid.value}/attempts/${attempt.id}`)
@@ -84,12 +98,12 @@ async function finish() {
         <Transition name="q" mode="out-in">
           <fieldset :key="q.id" class="card p-6 md:p-9">
             <legend class="sr-only">Вопрос {{ index + 1 }}</legend>
-            <p class="font-display text-[1.1rem] text-ochre" aria-hidden="true">Вопрос {{ index + 1 }}</p>
+            <p class="font-display text-[1.1rem] text-forest" aria-hidden="true">Вопрос {{ index + 1 }}</p>
             <h1 class="mt-2 whitespace-pre-line font-sans text-[1.3rem] font-semibold leading-snug md:text-[1.45rem]">{{ q.text }}</h1>
             <div class="mt-6 grid gap-3" role="radiogroup" :aria-label="`Варианты ответа на вопрос ${index + 1}`">
               <label
                 v-for="(o, i) in q.options" :key="i"
-                class="flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-3 transition active:scale-[0.99]"
+                class="answer-option flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl border-2 px-4 py-3 transition active:scale-[0.99]"
                 :class="answers[q.id] === i ? 'border-forest bg-sage' : 'border-line bg-surface hover:border-sage-deep'"
               >
                 <input type="radio" class="sr-only" :name="`q-${q.id}`" :value="i" :checked="answers[q.id] === i" @change="choose(i)">
@@ -105,16 +119,16 @@ async function finish() {
       <div class="mt-6 flex flex-wrap items-center gap-3">
         <button type="button" class="btn btn-ghost" :disabled="index === 0" @click="go(-1)"><ArrowLeft class="h-5 w-5" aria-hidden="true" /> Назад</button>
         <button v-if="!isLast" type="button" class="btn btn-primary ml-auto" @click="go(1)">Далее <ArrowRight class="h-5 w-5" aria-hidden="true" /></button>
-        <button v-else type="button" class="btn btn-accent ml-auto" :disabled="busy" @click="finish"><Flag class="h-5 w-5" aria-hidden="true" /> {{ confirmFinish ? 'Всё равно завершить' : 'Завершить тест' }}</button>
+        <button v-else type="button" class="btn btn-accent ml-auto" :disabled="busy" @click="finish"><Flag class="h-5 w-5" aria-hidden="true" /> {{ showUnanswered ? 'Всё равно завершить' : 'Завершить тест' }}</button>
       </div>
-      <p v-if="confirmFinish" role="alert" class="mt-4 rounded-xl bg-ochre-soft px-4 py-3">
+      <p v-if="showUnanswered" role="alert" class="mt-4 rounded-xl bg-ochre-soft px-4 py-3">
         Без ответа: {{ unanswered.length === 1 ? 'вопрос' : 'вопросы' }} {{ unanswered.join(', ') }}. Неотвеченные вопросы засчитываются как неверные. Можно вернуться кнопкой «Назад».
       </p>
       <nav class="mt-8" aria-label="Переход к вопросу">
         <ol class="flex flex-wrap gap-2">
           <li v-for="(x, i) in qs" :key="x.id">
             <button
-              type="button" class="h-10 w-10 rounded-full text-[0.95rem] font-semibold transition"
+              type="button" class="h-11 w-11 rounded-full text-[0.95rem] font-semibold transition"
               :class="i === index ? 'bg-forest text-white' : typeof answers[x.id] === 'number' ? 'bg-sage text-forest' : 'bg-surface ring-1 ring-line'"
               :aria-label="`Вопрос ${i + 1}${typeof answers[x.id] === 'number' ? ', отвечен' : ''}`" :aria-current="i === index ? 'step' : undefined"
               @click="dir = i > index ? 1 : -1; index = i; confirmFinish = false"

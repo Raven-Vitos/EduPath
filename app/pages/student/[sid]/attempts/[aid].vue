@@ -58,7 +58,7 @@ const ring = computed(() => {
         <div class="rise rise-1">
           <p class="eyebrow">{{ data.attempt.lessonSubject }} · {{ data.attempt.lessonTitle }}</p>
           <h1 class="mt-2 text-[2.2rem] md:text-[2.6rem]">Результат теста</h1>
-          <div class="mt-3"><LevelBadge :level="data.attempt.level" /></div>
+          <div class="mt-3 flex flex-wrap items-center gap-2"><span>Уровень по тесту</span><LevelBadge :level="data.attempt.level" /></div>
           <p class="mt-3 max-w-2xl text-ink-soft">{{ LEVEL_INFO[data.attempt.level].description }}</p>
           <p v-if="data.attempt.weakTopics.length" class="mt-2">
             <span class="text-ink-soft">Стоит закрепить:</span>

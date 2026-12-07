@@ -164,7 +164,7 @@ export function questionProblems(q: Partial<QuestionDraft>): string[] {
   if (!q.text?.trim()) p.push('нет формулировки')
   if (!Array.isArray(q.options) || q.options.length !== 4 || q.options.some((o) => !o?.trim())) p.push('нужны четыре заполненных варианта')
   else if (new Set(q.options.map((o) => o.trim().toLowerCase())).size !== 4) p.push('варианты ответа повторяются')
-  if (typeof q.correctIndex !== 'number' || q.correctIndex < 0 || q.correctIndex > 3) p.push('не отмечен правильный вариант')
+  if (typeof q.correctIndex !== 'number' || !Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3) p.push('не отмечен правильный вариант')
   if (!q.explanation?.trim()) p.push('нет объяснения')
   if (!q.topic?.trim()) p.push('не указана тема')
   return p

@@ -29,7 +29,7 @@ defineProps<{
     <div class="space-y-8 px-6 py-7 md:px-9 md:py-9">
       <section class="rise rise-1">
         <h3 class="eyebrow mb-2">Ситуация</h3>
-        <p class="font-display text-[1.2rem] leading-relaxed italic">{{ content.context }}</p>
+        <p class="font-display text-[1.2rem] font-medium leading-relaxed italic [font-synthesis:none]">{{ content.context }}</p>
       </section>
 
       <section class="rise rise-2">

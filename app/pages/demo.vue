@@ -79,7 +79,7 @@ const accents = ['border-ochre', 'border-forest', 'border-forest-dark']
       <div class="flex justify-center py-4 text-forest" aria-hidden="true"><ArrowDown class="h-8 w-8" /></div>
 
       <!-- Три обучающихся -->
-      <div class="grid gap-5 md:grid-cols-3" role="tablist" aria-label="Демонстрационные обучающиеся">
+      <div class="grid gap-5 lg:grid-cols-3" role="tablist" aria-label="Демонстрационные обучающиеся">
         <button
           v-for="(s, i) in data.students" :key="s.key" type="button" role="tab"
           :aria-selected="selected === i" :aria-controls="'demo-panel'"
@@ -88,7 +88,7 @@ const accents = ['border-ochre', 'border-forest', 'border-forest-dark']
           @click="selected = i"
         >
           <div class="flex items-center gap-3">
-            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-sage font-display text-[1.4rem] text-forest">{{ s.nickname[0] }}</span>
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sage font-display text-[1.4rem] text-forest">{{ s.nickname[0] }}</span>
             <div>
               <h3 class="text-[1.3rem]">{{ s.nickname }}</h3>
               <p class="text-[0.92rem] text-ink-soft">{{ s.bio }}</p>
@@ -166,7 +166,7 @@ const accents = ['border-ochre', 'border-forest', 'border-forest-dark']
           <Transition name="fade" mode="out-in">
             <AssignmentView
               v-if="shown" :key="current.key + (showLive[current.key] ? '-live' : '')"
-              :content="shown.content" :level="current.attempt.level" :source="shown.source" :model="shown.model" :notice="shown.notice"
+              :content="shown.content" :level="shown.level" :source="shown.source" :model="shown.model" :notice="shown.notice"
             />
           </Transition>
         </div>

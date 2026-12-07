@@ -3,8 +3,7 @@ import { AiError, classifyAiError } from './errors'
 import { parseJsonText, type AiProvider, type JsonRequest } from './provider'
 
 export function createAnthropicProvider(apiKey: string, model: string, timeoutMs: number): AiProvider {
-  // maxRetries: 1 — одна повторная попытка на сетевые сбои, без бесконечных повторов.
-  const client = new Anthropic({ apiKey, timeout: timeoutMs, maxRetries: 1 })
+  const client = new Anthropic({ apiKey, timeout: timeoutMs, maxRetries: 0 })
   return {
     id: 'anthropic',
     model,

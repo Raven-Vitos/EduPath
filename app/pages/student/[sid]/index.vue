@@ -44,7 +44,7 @@ const triedLessons = computed(() => new Set(data.value?.attempts.map((a) => a.le
                 <span class="text-[0.92rem] text-ink-soft">{{ a.subject }} · {{ a.lessonTitle }} · {{ formatDate(a.createdAt) }}</span>
               </span>
               <span class="text-ink-soft">{{ formatPercent(a.percent) }}</span>
-              <LevelBadge :level="a.level" size="sm" />
+              <LevelBadge v-if="a.assignmentLevel" :level="a.assignmentLevel" size="sm" />
             </NuxtLink>
           </li>
         </ul>

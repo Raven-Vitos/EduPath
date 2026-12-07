@@ -3,7 +3,7 @@ import { AiError, classifyAiError } from './errors'
 import { parseJsonText, type AiProvider, type JsonRequest } from './provider'
 
 export function createOpenAiProvider(apiKey: string, model: string, timeoutMs: number): AiProvider {
-  const client = new OpenAI({ apiKey, timeout: timeoutMs, maxRetries: 1 })
+  const client = new OpenAI({ apiKey, timeout: timeoutMs, maxRetries: 0 })
   return {
     id: 'openai',
     model,

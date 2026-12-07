@@ -8,19 +8,21 @@ const goals = ref<string[]>(lesson.value?.goals.length ? [...lesson.value.goals]
 const preview = ref(false)
 const busy = ref(false)
 const err = ref<string | null>(null)
-const saved = ref(false)
+const saved = ref<string | null>(null)
 
 const chars = computed(() => lecture.value.trim().length)
 
 async function save(next: boolean) {
   busy.value = true
   err.value = null
-  saved.value = false
+  saved.value = null
   try {
-    await $fetch(`/api/teacher/lessons/${id.value}`, { method: 'PUT', body: { lecture: lecture.value, goals: goals.value } })
+    const result = await $fetch<{ publicationNotice: string | null }>(`/api/teacher/lessons/${id.value}`, {
+      method: 'PUT', body: { lecture: lecture.value, goals: goals.value },
+    })
     await refresh()
-    if (next) await navigateTo(`/teacher/lessons/${id.value}/test`)
-    else saved.value = true
+    if (next && !result.publicationNotice) await navigateTo(`/teacher/lessons/${id.value}/test`)
+    else saved.value = result.publicationNotice ?? 'Сохранено.'
   } catch (e) {
     err.value = apiError(e)
   } finally {
@@ -66,7 +68,7 @@ async function save(next: boolean) {
           </section>
           <div class="space-y-3">
             <ErrorNote :message="err" />
-            <p v-if="saved" role="status" class="text-forest">Сохранено.</p>
+            <p v-if="saved" role="status" class="text-forest">{{ saved }}</p>
             <button type="button" class="btn btn-primary w-full" :disabled="busy" @click="save(true)">Сохранить и перейти к тесту</button>
             <button type="button" class="btn btn-ghost w-full" :disabled="busy" @click="save(false)">Только сохранить</button>
           </div>
