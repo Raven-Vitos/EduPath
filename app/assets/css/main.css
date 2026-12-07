@@ -1,0 +1,148 @@
+@import '@fontsource/lora/cyrillic-500.css';
+@import '@fontsource/lora/cyrillic-600.css';
+@import '@fontsource/lora/cyrillic-500-italic.css';
+@import '@fontsource/lora/latin-500.css';
+@import '@fontsource/lora/latin-600.css';
+@import '@fontsource/golos-text/cyrillic-400.css';
+@import '@fontsource/golos-text/cyrillic-500.css';
+@import '@fontsource/golos-text/cyrillic-600.css';
+@import '@fontsource/golos-text/latin-400.css';
+@import '@fontsource/golos-text/latin-500.css';
+@import '@fontsource/golos-text/latin-600.css';
+@import 'tailwindcss';
+
+/* ===== EduPath design tokens — «Modern Editorial Education» ===== */
+@theme {
+  --color-paper: #f7f6f0;
+  --color-forest: #316b55;
+  --color-forest-dark: #24503f;
+  --color-sage: #e3ebdd;
+  --color-sage-deep: #cddbc4;
+  --color-ochre: #dbb67d;
+  --color-ochre-soft: #f3e6cf;
+  --color-ink: #263c32;
+  --color-ink-soft: #4d6157;
+  --color-line: #dcdccf;
+  --color-surface: #ffffff;
+  --color-danger: #a23b2a;
+  --color-danger-soft: #f8e4df;
+
+  --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgb(38 60 50 / 0.05), 0 8px 24px -12px rgb(38 60 50 / 0.18);
+}
+
+@layer base {
+  html {
+    font-size: 17px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  @media (min-width: 768px) {
+    html { font-size: 18px; }
+  }
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ochre);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  ::selection { background: var(--color-ochre-soft); }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-6xl px-5 md:px-8; }
+  .container-read { @apply mx-auto w-full max-w-3xl px-5 md:px-8; }
+
+  .eyebrow {
+    @apply text-sm font-semibold uppercase tracking-[0.14em] text-forest;
+  }
+
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 py-2.5 font-semibold
+      transition duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn-primary { @apply bg-forest text-white hover:bg-forest-dark; }
+  .btn-accent { @apply bg-ochre text-ink hover:brightness-95; }
+  .btn-ghost { @apply border-2 border-forest/25 bg-surface text-forest hover:border-forest hover:bg-sage/40; }
+  .btn-quiet { @apply text-forest hover:bg-sage/60; }
+  .btn-danger { @apply border-2 border-danger/30 bg-surface text-danger hover:bg-danger-soft; }
+  .btn-sm { @apply min-h-10 px-4 py-1.5 text-[0.95rem]; }
+
+  .field-label { @apply mb-1.5 block font-semibold; }
+  .field-hint { @apply mt-1 text-[0.95rem] text-ink-soft; }
+  .input {
+    @apply w-full rounded-xl border-2 border-line bg-surface px-4 py-3 text-ink transition
+      placeholder:text-ink-soft/60 hover:border-sage-deep focus:border-forest focus:outline-none;
+  }
+  textarea.input { @apply leading-relaxed; }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.9rem] font-medium;
+  }
+
+  .link { @apply font-semibold text-forest underline decoration-ochre decoration-2 underline-offset-4 hover:decoration-forest; }
+}
+
+/* ===== Анимации ===== */
+.page-enter-active, .page-leave-active { transition: opacity 0.22s ease, transform 0.22s ease; }
+.page-enter-from { opacity: 0; transform: translateY(10px); }
+.page-leave-to { opacity: 0; transform: translateY(-6px); }
+
+.q-enter-active, .q-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
+.q-enter-from { opacity: 0; transform: translateX(var(--q-dir, 24px)); }
+.q-leave-to { opacity: 0; transform: translateX(calc(var(--q-dir, 24px) * -1)); }
+
+.fade-enter-active, .fade-leave-active { transition: opacity 0.25s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.rise-1 { animation-delay: 0.08s; }
+.rise-2 { animation-delay: 0.16s; }
+.rise-3 { animation-delay: 0.24s; }
+.rise-4 { animation-delay: 0.32s; }
+
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.draw-path { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw 1.6s ease-out forwards; }
+
+@keyframes pulse-dot {
+  0%, 100% { transform: scale(0.6); opacity: 0.4; }
+  50% { transform: scale(1); opacity: 1; }
+}
+.dot-wait { animation: pulse-dot 1.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .draw-path { stroke-dashoffset: 0; }
+}
