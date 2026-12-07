@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="EduPath — одна лекция, разные интересы, индивидуальная практика">
+  <rect width="1200" height="320" rx="24" fill="#f7f6f0"/>
+  <rect x="1" y="1" width="1198" height="318" rx="23" fill="none" stroke="#cddbc4" stroke-width="2"/>
+  <!-- logo mark -->
+  <rect x="72" y="72" width="72" height="72" rx="18" fill="#316b55"/>
+  <path d="M92 124 C 104 100, 112 112, 124 92" fill="none" stroke="#dbb67d" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="92" cy="124" r="6" fill="#f7f6f0"/>
+  <circle cx="124" cy="92" r="6" fill="#f7f6f0"/>
+  <text x="168" y="128" font-family="Lora, Georgia, serif" font-size="56" font-weight="600" fill="#263c32">EduPath</text>
+  <text x="72" y="206" font-family="Lora, Georgia, serif" font-size="30" fill="#263c32">Одна лекция. Разные интересы.</text>
+  <text x="72" y="248" font-family="Lora, Georgia, serif" font-size="30" fill="#316b55">Индивидуальная практика.</text>
+  <line x1="72" y1="258" x2="430" y2="258" stroke="#dbb67d" stroke-width="4"/>
+  <!-- one lecture → three paths -->
+  <g transform="translate(700 60)">
+    <rect x="0" y="0" width="440" height="200" rx="18" fill="#e3ebdd"/>
+    <rect x="36" y="64" width="64" height="72" rx="10" fill="#ffffff" stroke="#263c32" stroke-width="2"/>
+    <line x1="50" y1="84" x2="86" y2="84" stroke="#4d6157" stroke-width="3"/>
+    <line x1="50" y1="100" x2="86" y2="100" stroke="#4d6157" stroke-width="3"/>
+    <line x1="50" y1="116" x2="76" y2="116" stroke="#4d6157" stroke-width="3"/>
+    <path d="M100 100 C 180 100, 180 42, 270 42" fill="none" stroke="#dbb67d" stroke-width="4"/>
+    <path d="M100 100 L 270 100" fill="none" stroke="#316b55" stroke-width="4"/>
+    <path d="M100 100 C 180 100, 180 158, 270 158" fill="none" stroke="#24503f" stroke-width="4"/>
+    <circle cx="100" cy="100" r="6" fill="#263c32"/>
+    <rect x="270" y="22" width="140" height="40" rx="10" fill="#f3e6cf" stroke="#dbb67d" stroke-width="2"/>
+    <text x="340" y="48" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#263c32">Базовый</text>
+    <rect x="270" y="80" width="140" height="40" rx="10" fill="#ffffff" stroke="#316b55" stroke-width="2"/>
+    <text x="340" y="106" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#263c32">Средний</text>
+    <rect x="270" y="138" width="140" height="40" rx="10" fill="#24503f"/>
+    <text x="340" y="164" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#ffffff">Продвинутый</text>
+  </g>
+</svg>
